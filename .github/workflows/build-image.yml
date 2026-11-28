@@ -1,0 +1,62 @@
+# DRAFT — planning only. Do not enable until a self-hosted runner with the
+# labels below is registered. Trigger is workflow_dispatch so it never runs
+# on push/PR automatically. See docs/ci/self-hosted-runner-workflow.md.
+name: build-image
+
+on:
+  workflow_dispatch:
+
+env:
+  PROJECT: Generic
+  DEVICE: Generic
+  ARCH: x86_64
+  DISTRO: LibreELEC
+  # Stable cache paths (BUILD is version-suffixed and unstable) — see config/path
+  SOURCES_DIR: ${{ github.workspace }}/sources
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  LOCAL_CCACHE_DIR: ${{ github.workspace }}/.ccache-local
+
+jobs:
+  image:
+    runs-on: [self-hosted, linux, x64, libreelec]
+    timeout-minutes: 600
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify host dependencies
+        run: scripts/checkdeps
+
+      # Fallback cache only; a persistent runner volume for sources/ + ccache is
+      # the primary mechanism (GitHub Actions cache is 10 GB / 7-day default).
+      - name: Restore ccache and sources
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .ccache
+            .ccache-local
+          key: libreelec-ccache-${{ runner.os }}-${{ env.PROJECT }}-${{ env.ARCH }}-${{ hashFiles('config/**', 'scripts/**', 'packages/**/*/package.mk') }}
+          restore-keys: |
+            libreelec-ccache-${{ runner.os }}-${{ env.PROJECT }}-${{ env.ARCH }}-
+
+      - name: Build image
+        run: |
+          make image
+
+      - name: Save ccache (default branch only)
+        if: github.ref_name == 'master' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .ccache
+            .ccache-local
+          key: libreelec-ccache-${{ runner.os }}-${{ env.PROJECT }}-${{ env.ARCH }}-${{ hashFiles('config/**', 'scripts/**', 'packages/**/*/package.mk') }}
+
+      - name: Upload image artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: libreelec-image-${{ env.PROJECT }}-${{ env.ARCH }}
+          path: target/*
+          if-no-files-found: ignore

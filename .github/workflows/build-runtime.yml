@@ -1,0 +1,31 @@
+# DRAFT — planning only. See docs/ci/self-hosted-runner-workflow.md.
+#
+# Builds and publishes the self-contained 32-bit Steam runtime as a pinned
+# image/tarball. This is the most expensive and least-frequently-changing
+# artifact; it is published by digest and the other workflows pull it.
+name: build-runtime
+
+on:
+  workflow_dispatch:
+
+jobs:
+  runtime:
+    runs-on: [self-hosted, linux, x64, libreelec]
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Placeholder: build/pull the 32-bit runtime rootfs, verify SHA256, tag by
+      # digest, and publish to GHCR. Real build commands are decided in the
+      # implementation session (debootstrap --arch=i386, docker buildx
+      # --platform linux/386, or Valve steamrt3c), handled outside the target
+      # toolchain.
+      - name: Build 32-bit runtime
+        run: |
+          echo "TODO: build/publish pinned 32-bit runtime rootfs (digest-pinned)"
+        # exit 1  # uncomment when a real implementation exists
+
+      - name: Publish runtime image by digest
+        run: |
+          echo "TODO: publish to ghcr.io/<owner>/libreelec-steam-runtime with SHA256 verification"
